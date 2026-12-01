@@ -1,0 +1,34 @@
+/* Variables CSS para colores y tipografía */
+:root {
+  --color-primario: #4f46e5;
+  --color-fondo: #f8fafc;
+  --fuente-principal: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--fuente-principal);
+  background-color: var(--color-fondo);
+}
+
+/* Animación suave al añadir tareas (Extra Paso 5) */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tarea-item {
+  animation: aparecer 0.2s ease-out;
+}
+
+/* Media query explícita para ajustes en pantallas móviles */
+@media (max-width: 640px) {
+  .contenedor-principal {
+    flex-direction: column;
+  }
+}
