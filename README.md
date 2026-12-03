@@ -33,7 +33,12 @@ Aplicación web interactiva para la gestión y organización de tareas diarias. 
 
 ```text
 primer-proyecto/
-├── index.html      # Estructura semántica, formulario, panel lateral y template HTML
-├── styles.css      # Variables CSS, media queries y animaciones personalizadas
-├── app.js          # Lógica de negocio, renderizado dinámico, filtros y LocalStorage
-└── README.md       # Documentación técnica del proyecto
+├── index.html                        # Estructura semántica, filtros, buscador y plantilla <template>
+├── styles.css                        # Variables CSS y ajustes visuales complementarios
+├── app.js                            # Lógica CRUD, filtros combinados, validaciones y JSDoc
+├── README.md                         # Documentación general del proyecto
+└── docs/
+    └── ai/                           # Documentación de prácticas con Inteligencia Artificial
+        ├── comparativa-asistentes.md # Pruebas técnicas comparando ChatGPT y Claude
+        ├── flujo-cursor.md           # Atajos, flujos de trabajo y configuración MCP en Cursor
+        └── reflexiones.md            # Beneficios, riesgos y comparativa Cursor vs. Copilot
