@@ -27,6 +27,30 @@ Aplicación web interactiva para la gestión y organización de tareas diarias. 
 * **JavaScript (ES6+):** Manipulación dinámica del DOM, manejo de eventos, filtrado de arreglos y serialización JSON para `LocalStorage`.
 * **Control de versiones y despliegue:** Git y GitHub para el flujo de ramas y control de cambios, conectado a **Vercel** para despliegue continuo (CI/CD).
 
+## Arquitectura Full-Stack y Backend (Node.js + Express)
+
+TaskFlow evoluciona de una aplicación local con `LocalStorage` a una arquitectura cliente-servidor desacoplada:
+
+### Estructura de carpetas
+* **`/src/api/client.js`:** Capa de red del frontend que encapsula las peticiones `fetch` asíncronas y normaliza los errores HTTP.
+* **`/server/src/config/env.js`:** Carga y validación *Fail-Fast* de variables de entorno mediante `dotenv` siguiendo la metodología **12-Factor App**.
+* **`/server/src/index.js`:** Punto de entrada del servidor Express y pipeline de middlewares.
+* **`/server/src/routes/task.routes.js`:** Capa de enrutamiento declarativo bajo el prefijo versionado `/api/v1/tasks`.
+* **`/server/src/controllers/task.controller.js`:** Frontera de red encargada de la validación defensiva de entradas y emisión de códigos semánticos HTTP.
+* **`/server/src/services/task.service.js`:** Lógica de negocio pura desacoplada del protocolo HTTP.
+
+### Pipeline de Middlewares
+1. **`cors()`:** Gestiona las cabeceras de Intercambio de Recursos de Origen Cruzado para permitir peticiones desde el origen del frontend.
+2. **`express.json()`:** Parsea los flujos entrantes con cabecera `application/json` hacia `req.body`.
+3. **`loggerAcademico`:** Middleware personalizado de auditoría que mide la latencia exacta en milisegundos (`performance.now()`) suscribiéndose al evento `'finish'` del stream de respuesta.
+4. **Manejador global de errores `(err, req, res, next)`:** Intercepta excepciones propagadas desde los controladores, traduce errores de dominio (`NOT_FOUND` -> `404`, `DUPLICATE_TASK` -> `409`) y oculta detalles técnicos internos devolviendo un `500` genérico ante fallos no controlados.
+
+### Ejemplos de interacción con la API REST
+
+* **Listar todas las tareas (`200 OK`):**
+  ```bash
+  curl -X GET http://localhost:3000/api/v1/tasks
+
 ---
 
 ## Estructura del proyecto

@@ -1,5 +1,12 @@
-// Estado inicial cargado desde LocalStorage
-let tareas = JSON.parse(localStorage.getItem('taskflow_tareas')) || [];
+import {
+  fetchTareas,
+  apiCrearTarea,
+  apiActualizarTarea,
+  apiEliminarTarea
+} from './src/api/client.js';
+
+// Estado en memoria sincronizado con el servidor
+let tareas = [];
 let filtroActual = 'todas';
 let textoBusqueda = '';
 let prioridadFiltro = 'todas';
@@ -17,25 +24,39 @@ const statPendientes = document.getElementById('stat-pendientes');
 const inputBusqueda = document.getElementById('input-busqueda');
 const filtroPrioridad = document.getElementById('filtro-prioridad');
 
+// Referencias a los estados visuales de red
+const estadoCarga = document.getElementById('estado-carga');
+const estadoError = document.getElementById('estado-error');
+const mensajeError = document.getElementById('mensaje-error');
+const btnReintentar = document.getElementById('btn-reintentar');
+
 /**
- * Guarda el arreglo actual de tareas en el almacenamiento local del navegador.
- * @param {Array<Object>} listaTareas - Arreglo de objetos tarea a persistir.
- * @returns {boolean} True si se guardó correctamente, false si hubo un error.
+ * Muestra u oculta el indicador visual de carga durante peticiones de red.
+ * @param {boolean} cargando
  */
-function guardarTareas(listaTareas = tareas) {
-  try {
-    localStorage.setItem('taskflow_tareas', JSON.stringify(listaTareas));
-    return true;
-  } catch (error) {
-    console.error('Error al guardar en LocalStorage:', error);
-    return false;
-  }
+function setCargando(cargando) {
+  estadoCarga.classList.toggle('hidden', !cargando);
 }
 
 /**
- * Recalcula el total, las completadas y las pendientes a partir de `tareas`
- * y actualiza el panel de estadísticas con esos tres valores.
- * @returns {void}
+ * Muestra un banner de error descriptivo en la interfaz.
+ * @param {string} texto
+ */
+function mostrarError(texto) {
+  mensajeError.textContent = texto;
+  estadoError.classList.remove('hidden');
+}
+
+/**
+ * Oculta el banner de error.
+ */
+function ocultarError() {
+  estadoError.classList.add('hidden');
+  mensajeError.textContent = '';
+}
+
+/**
+ * Recalcula el panel de estadísticas en tiempo real.
  */
 function actualizarEstadisticas() {
   const total = tareas.length;
@@ -48,9 +69,7 @@ function actualizarEstadisticas() {
 }
 
 /**
- * Filtra el arreglo global de tareas según el estado activo, la prioridad y el texto
- * buscado, clona la plantilla HTML por cada coincidencia y actualiza el DOM.
- * @returns {void}
+ * Renderiza la lista de tareas aplicando los filtros activos.
  */
 function renderizarTareas() {
   listaTareas.innerHTML = '';
@@ -68,6 +87,16 @@ function renderizarTareas() {
 
     return coincideEstado && coincidePrioridad && coincideTexto;
   });
+
+  if (tareasFiltradas.length === 0 && estadoCarga.classList.contains('hidden')) {
+    listaTareas.innerHTML = `
+      <li class="text-center py-6 text-slate-400 text-sm">
+        No hay tareas que coincidan con los filtros actuales.
+      </li>
+    `;
+    actualizarEstadisticas();
+    return;
+  }
 
   tareasFiltradas.forEach(tarea => {
     const clon = templateTarea.content.cloneNode(true);
@@ -93,34 +122,54 @@ function renderizarTareas() {
     badge.textContent = tarea.prioridad.toUpperCase();
     badge.className += ` ${coloresPrioridad[tarea.prioridad]}`;
 
-    // Evento completar tarea
-    checkbox.addEventListener('change', () => {
-      tarea.completada = checkbox.checked;
-      guardarTareas();
-      renderizarTareas();
+    // Evento PATCH: Completar / desmarcar tarea en el servidor
+    checkbox.addEventListener('change', async () => {
+      ocultarError();
+      try {
+        const actualizada = await apiActualizarTarea(tarea.id, {
+          completada: checkbox.checked
+        });
+        tareas = tareas.map(t => (t.id === tarea.id ? actualizada : t));
+        renderizarTareas();
+      } catch (error) {
+        checkbox.checked = !checkbox.checked; // Revertimos el check si falla la red
+        mostrarError(`No se pudo actualizar la tarea: ${error.message}`);
+      }
     });
 
-    // Evento editar tarea
-    btnEditar.addEventListener('click', () => {
+    // Evento PATCH: Editar título en el servidor
+    btnEditar.addEventListener('click', async () => {
       const nuevoTitulo = prompt('Edita el título de la tarea:', tarea.titulo);
       if (nuevoTitulo === null) return;
 
       const tituloLimpio = nuevoTitulo.trim();
       if (tituloLimpio.length < 3) {
-        alert('El título debe tener al menos 3 caracteres.');
+        mostrarError('El título debe tener al menos 3 caracteres.');
         return;
       }
 
-      tarea.titulo = tituloLimpio;
-      guardarTareas();
-      renderizarTareas();
+      ocultarError();
+      try {
+        const actualizada = await apiActualizarTarea(tarea.id, {
+          titulo: tituloLimpio
+        });
+        tareas = tareas.map(t => (t.id === tarea.id ? actualizada : t));
+        renderizarTareas();
+      } catch (error) {
+        mostrarError(`No se pudo editar la tarea: ${error.message}`);
+      }
     });
 
-    // Evento eliminar tarea
-    btnEliminar.addEventListener('click', () => {
-      tareas = tareas.filter(t => t.id !== tarea.id);
-      guardarTareas();
-      renderizarTareas();
+    // Evento DELETE: Eliminar tarea en el servidor
+    btnEliminar.addEventListener('click', async () => {
+      ocultarError();
+      try {
+        await apiEliminarTarea(tarea.id);
+        tareas = tareas.filter(t => t.id !== tarea.id);
+        renderizarTareas();
+      } catch (error) {
+        mostrarError(`Error al eliminar la tarea: ${error.message}`);
+      }
     });
 
     listaTareas.appendChild(clon);
@@ -130,54 +179,56 @@ function renderizarTareas() {
 }
 
 /**
- * Valida los datos del formulario, evita duplicados o textos demasiado cortos,
- * crea el objeto tarea y actualiza la persistencia y la vista.
- * @param {SubmitEvent} e - Evento de envío del formulario.
- * @returns {void}
+ * Carga inicial de tareas desde el backend gestionando estados de carga y error.
  */
-formTarea.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const titulo = inputTitulo.value.trim();
+async function cargarTareasIniciales() {
+  ocultarError();
+  setCargando(true);
+  try {
+    tareas = await fetchTareas();
+    renderizarTareas();
+  } catch (error) {
+    mostrarError(
+      'No se pudo conectar con el servidor backend (verifica que Node.js esté ejecutándose en el puerto 3000).'
+    );
+  } finally {
+    setCargando(false);
+  }
+}
 
-  // 1. Validación de longitud mínima
+// Evento POST: Crear nueva tarea
+formTarea.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  ocultarError();
+
+  const titulo = inputTitulo.value.trim();
+    // 1. Validación de longitud mínima
   if (titulo.length < 3) {
-    alert('El título de la tarea debe tener al menos 3 caracteres.');
+    mostrarError('El título de la tarea debe tener al menos 3 caracteres.');
     inputTitulo.focus();
     return;
   }
 
-  // 2. Validación de duplicados (insensible a mayúsculas/minúsculas)
-  const yaExiste = tareas.some(
-    t => t.titulo.toLowerCase() === titulo.toLowerCase()
-  );
-  if (yaExiste) {
-    alert('Ya existe una tarea registrada con ese nombre.');
-    inputTitulo.select();
-    return;
+  const btnSubmit = formTarea.querySelector('button[type="submit"]');
+  btnSubmit.disabled = true;
+
+  try {
+    const creada = await apiCrearTarea({
+      titulo,
+      prioridad: selectPrioridad.value
+    });
+    tareas.push(creada);
+    renderizarTareas();
+    formTarea.reset();
+    inputTitulo.focus();
+  } catch (error) {
+    mostrarError(error.message);
+  } finally {
+    btnSubmit.disabled = false;
   }
-
-  // 3. Validación de prioridad permitida
-  const prioridadesValidas = ['alta', 'media', 'baja'];
-  const prioridadSeleccionada = prioridadesValidas.includes(selectPrioridad.value)
-    ? selectPrioridad.value
-    : 'media';
-
-  // Estructura del objeto tarea
-  const nuevaTarea = {
-    id: Date.now(),
-    titulo: titulo,
-    prioridad: prioridadSeleccionada,
-    completada: false
-  };
-
-  tareas.push(nuevaTarea);
-  guardarTareas();
-  renderizarTareas();
-  formTarea.reset();
-  inputTitulo.focus();
 });
 
-// Configurar botones de filtro por estado
+// Filtros locales en UI
 botonesFiltro.forEach(btn => {
   btn.addEventListener('click', () => {
     botonesFiltro.forEach(b => b.classList.remove('bg-indigo-100', 'text-indigo-700'));
@@ -199,5 +250,7 @@ filtroPrioridad.addEventListener('change', (e) => {
   renderizarTareas();
 });
 
-// Carga inicial al abrir la app
-renderizarTareas();
+btnReintentar.addEventListener('click', cargarTareasIniciales);
+
+// Inicio de la aplicación
+cargarTareasIniciales();

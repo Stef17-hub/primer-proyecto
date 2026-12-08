@@ -66,6 +66,19 @@
         </select>
       </div>
 
+      <!-- Estado de carga de red -->
+      <div id="estado-carga" class="hidden text-center py-6 text-indigo-600 font-medium text-sm animate-pulse" role="status">
+        Conectando con el servidor TaskFlow...
+      </div>
+
+      <!-- Banner de error de red o validación -->
+      <div id="estado-error" class="hidden mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm flex justify-between items-center" role="alert">
+        <span id="mensaje-error"></span>
+        <button type="button" id="btn-reintentar" class="underline font-semibold ml-3 hover:text-rose-900">
+          Reintentar
+        </button>
+      </div>
+
       <!-- Lista dinámica de tareas -->
       <ul id="lista-tareas" class="space-y-2" aria-live="polite"></ul>
     </main>
@@ -109,6 +122,6 @@
     </li>
   </template>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
