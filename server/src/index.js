@@ -61,7 +61,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Arranque del proceso demonio
-app.listen(config.port, () => {
-  console.log(`Servidor TaskFlow ejecutándose en http://localhost:${config.port} [Entorno: ${config.nodeEnv}]`);
-});
+// Arranque del proceso demonio solo en local (fuera de Vercel)
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`Servidor TaskFlow ejecutándose en http://localhost:${config.port} [Entorno: ${config.nodeEnv}]`);
+  });
+}
+
+// Exportamos la app para que Vercel la ejecute como Serverless Function
+module.exports = app;

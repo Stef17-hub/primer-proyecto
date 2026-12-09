@@ -10,7 +10,7 @@ body {
   background-color: var(--color-fondo);
 }
 
-/* Animación suave al añadir tareas (Extra Paso 5) */
+/* Animación suave al añadir tareas */
 @keyframes aparecer {
   from {
     opacity: 0;

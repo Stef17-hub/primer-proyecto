@@ -1,4 +1,10 @@
-const API_BASE_URL = 'http://localhost:3000/api/v1/tasks';
+const esLocal =
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1';
+
+const API_BASE_URL = esLocal
+  ? 'http://localhost:3000/api/v1/tasks'
+  : '/api/v1/tasks';
 
 /**
  * Procesa la respuesta HTTP de fetch y extrae el mensaje de error del servidor si falla.
